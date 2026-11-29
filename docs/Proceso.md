@@ -212,43 +212,22 @@ guarda el fragmento que va a agregar al frente. La cima de la pila está arriba.
 La pila crece (pasos 1 a 4):
 
 ```mermaid
-flowchart LR
-    subgraph P1["Paso 1"]
-        a1["f(abcd) · guarda [a,b]"]
-    end
-    subgraph P2["Paso 2"]
-        direction BT
-        b1["f(abcd) · [a,b]"] --- b2["f(bcd) · [b,c]"]
-    end
-    subgraph P3["Paso 3"]
-        direction BT
-        c1["f(abcd) · [a,b]"] --- c2["f(bcd) · [b,c]"] --- c3["f(cd) · [c,d]"]
-    end
-    subgraph P4["Paso 4"]
-        direction BT
-        d1["f(abcd) · [a,b]"] --- d2["f(bcd) · [b,c]"] --- d3["f(cd) · [c,d]"] --- d4["f(d) · caso base"]
-    end
+flowchart TD
+    P1["Paso 1<br/>f(abcd) · guarda [a,b]"]
+    P2["Paso 2<br/>f(bcd) · guarda [b,c]<br/>f(abcd) · [a,b]"]
+    P3["Paso 3<br/>f(cd) · guarda [c,d]<br/>f(bcd) · [b,c]<br/>f(abcd) · [a,b]"]
+    P4["Paso 4<br/>f(d) · caso base<br/>f(cd) · [c,d]<br/>f(bcd) · [b,c]<br/>f(abcd) · [a,b]"]
     P1 --> P2 --> P3 --> P4
 ```
 
 La pila se recoge (pasos 5 a 8):
 
 ```mermaid
-flowchart LR
-    subgraph P5["Paso 5"]
-        direction BT
-        e1["f(abcd) · [a,b]"] --- e2["f(bcd) · [b,c]"] --- e3["f(cd) · recibe ⟨ ⟩"]
-    end
-    subgraph P6["Paso 6"]
-        direction BT
-        f1["f(abcd) · [a,b]"] --- f2["f(bcd) · recibe ⟨[c,d]⟩"]
-    end
-    subgraph P7["Paso 7"]
-        g1["f(abcd) · recibe ⟨[b,c], [c,d]⟩"]
-    end
-    subgraph P8["Paso 8"]
-        h1["pila vacía: ⟨[a,b], [b,c], [c,d]⟩"]
-    end
+flowchart TD
+    P5["Paso 5: f(d) devuelve ⟨ ⟩<br/>f(cd) · [c,d]<br/>f(bcd) · [b,c]<br/>f(abcd) · [a,b]"]
+    P6["Paso 6: f(cd) devuelve ⟨[c,d]⟩<br/>f(bcd) · [b,c]<br/>f(abcd) · [a,b]"]
+    P7["Paso 7: f(bcd) devuelve ⟨[b,c], [c,d]⟩<br/>f(abcd) · [a,b]"]
+    P8["Paso 8: f(abcd) devuelve ⟨[a,b], [b,c], [c,d]⟩<br/>pila vacía"]
     P5 --> P6 --> P7 --> P8
 ```
 
