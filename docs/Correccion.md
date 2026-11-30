@@ -996,3 +996,62 @@ $\forall hs : \text{indiceInvertidoPar}(hs) == \text{indiceInvertido}(hs)$.
 | propia | cuatro huellas distintas | `a→{0}`, `b→{1}`, `c→{2}`, `d→{3}` | el desplazamiento de la mitad derecha |
 | propia | `[x]` en las posiciones 0, 2 y 4 | `[x] → {0,2,4}`, `[y] → {3}` | une un fragmento que está en las dos mitades |
 | propia | 21 documentos al azar | `== indiceInvertido(hs)` | coincide en una entrada grande e impar |
+
+---
+
+## 17. `detectarDirectoPar`
+
+```scala
+def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
+                       corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val todas = parejas(c.length)
+  val mediciones = similitudesPar(hs, todas, corte)
+  ranking(mediciones, umbral, p)
+}
+```
+
+### Especificación
+
+$f(c, k, \tau, p, \text{corte}) = \text{detectarDirecto}(c, k, \tau, p)$, para
+todo corpus $c$, todo $k \ge 1$ y todo `corte` entero. Es decir, el mismo
+ranking de la especificación de 12, con $P = \{\, (i, j) \mid i < j \,\}$.
+
+### Argumento de corrección
+
+Es la misma cadena de `detectarDirecto` cambiando dos etapas por su
+versión paralela. Por el modelo de sustitución, basta ver que cada etapa da lo
+mismo que la de la versión secuencial:
+
+1. `huellasPar(c, k)` $=$ `huellas(c, k)` (ver 13). Llamemos $H$ a ese vector.
+2. `parejas(c.length)` es la misma llamada de la versión secuencial: da
+   $\langle (i, j) \mid 0 \le i < j < n \rangle$ en el mismo orden.
+3. `similitudesPar(H, todas, corte)` $=$ `similitudes(H, todas)` para todo
+   `corte` (ver 14), con el mismo orden.
+4. `ranking` recibe exactamente las mismas mediciones que en `detectarDirecto`,
+   así que devuelve lo mismo. Además su resultado no depende del orden en que
+   lleguen (ver 11).
+
+```math
+\begin{aligned}
+\text{detectarDirectoPar}(c, k, \tau, p, \text{corte})
+&= \text{ranking}(\text{similitudesPar}(\text{huellasPar}(c, k), \text{parejas}(n), \text{corte}), \tau, p) \
+&= \text{ranking}(\text{similitudes}(\text{huellas}(c, k), \text{parejas}(n)), \tau, p) \
+&= \text{detectarDirecto}(c, k, \tau, p)
+\end{aligned}
+```
+
+El parámetro `corte` solo decide cuántas veces se divide el trabajo en
+`similitudesPar`, nunca el resultado. Concluimos que
+$\forall c, k, \tau, p, \text{corte} : \text{detectarDirectoPar}(c, k, \tau, p, \text{corte}) == \text{detectarDirecto}(c, k, \tau, p)$.
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | ejemplo 2, $k = 3$, $\tau = 0.3$, $p = 5$, `corte = 2` | `== detectarDirecto(c2, 3, 0.3, 5)` | coincide con la secuencial |
+| propia | `Vector()`, `corte = 2` | `Vector()` | corpus vacío |
+| propia | un solo documento `[x,y,z]`, `corte = 1` | `Vector()` | no hay parejas |
+| propia | `[x,y,z]`, `[x,y,w]`, `[p,q,r]`, $k = 2$, $\tau = 0.3$, `corte = 1` | `Vector((0,1,1/3))` | solo la pareja con un fragmento en común, dividiendo hasta el fondo |
+| propia | tres documentos `[x,y]`, $k = 2$, $\tau = 0.5$, $p = 2$, `corte = 1` | `Vector((0,1,1.0), (0,2,1.0))` | trunca a $p$ y desempata por posición aunque las mediciones lleguen de ramas distintas |
+| propia | 20 documentos con copias, $k = 3$, $\tau = 0.2$, $p = 10$, cortes 1, 8 y 1000 | `== detectarDirecto(corpus, 3, 0.2, 10)` | el `corte` no cambia el resultado |

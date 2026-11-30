@@ -170,4 +170,34 @@ class SimilitudParTest extends AnyFunSuite {
     val hs = huellas(corpusAlAzar(21, 60, 8), 2)
     assert(indiceInvertidoPar(hs) == indiceInvertido(hs))
   }
+
+  //Pruebas  propias detectarDirectoPar
+  test("detectarDirectoPar: un corpus vacío da el vector vacío") {
+    assert(detectarDirectoPar(Vector(), 2, 0.1, 5, 2) == Vector())
+  }
+
+  test("detectarDirectoPar: un solo documento no tiene parejas") {
+    assert(detectarDirectoPar(Vector(("a", Vector("x", "y", "z"))), 2, 0.1, 5, 1) ==
+      Vector())
+  }
+
+  test("detectarDirectoPar: solo reporta la pareja con un fragmento en común") {
+    val letras: Corpus = Vector(("a", Vector("x", "y", "z")),
+      ("b", Vector("x", "y", "w")), ("c", Vector("p", "q", "r")))
+    assert(detectarDirectoPar(letras, 2, 0.3, 5, 1) == Vector((0, 1, 1.0 / 3)))
+  }
+
+  test("detectarDirectoPar: trunca a p y desempata por posición aunque divida hasta una pareja") {
+    val iguales: Corpus = Vector(("a", Vector("x", "y")), ("b", Vector("x", "y")),
+      ("c", Vector("x", "y")))
+    assert(detectarDirectoPar(iguales, 2, 0.5, 2, 1) == Vector((0, 1, 1.0), (0, 2, 1.0)))
+  }
+
+  test("detectarDirectoPar: da lo mismo que detectarDirecto con cualquier corte") {
+    val corpus = corpusConCopias(20, 80, 15, 5, 0.6)
+    val directo = detectarDirecto(corpus, 3, 0.2, 10)
+    assert(detectarDirectoPar(corpus, 3, 0.2, 10, 1) == directo)
+    assert(detectarDirectoPar(corpus, 3, 0.2, 10, 8) == directo)
+    assert(detectarDirectoPar(corpus, 3, 0.2, 10, 1000) == directo)
+  }
 }

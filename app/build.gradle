@@ -49,6 +49,12 @@ application {
     mainClass = 'proyecto.App'
 }
 
+// Mediciones con ScalaMeter para docs/Paralelizacion.md: ./gradlew medir
+tasks.register('medir', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'proyecto.Mediciones'
+}
+
 // Las reglas del curso —sin var, sin while, sin return— se revisan antes de
 // correr las pruebas. Un programa que las rompe no llega a las pruebas.
 tasks.named('test') {

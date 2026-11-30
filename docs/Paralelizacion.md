@@ -150,12 +150,26 @@ medimos por separado.
 
 ### Tabla 1: la solución directa contra su versión paralela
 
+`detectarDirecto` contra `detectarDirectoPar`, con `t = 500`, `v = 40`,
+`k = 4`, `umbral = 0.3`, `p = 10` y `corte = 128`. Se midió con el programa
+`app/src/main/scala/proyecto/Mediciones.scala` (`./gradlew medir`), con el
+mismo método de arriba: tres ejecuciones sin medir, cinco medidas y la mediana.
+
+**Esta tabla se midió en otra máquina** que las anteriores: AMD Ryzen 5 3500U,
+4 núcleos físicos y 8 hilos, con OpenJDK 17.0.20.1. Por eso sus tiempos no se
+comparan directamente con los de las secciones de arriba; lo que se compara es
+la secuencial contra la paralela dentro de la misma tabla.
+
 | Docs `n` | Secuencial (ms) | Paralela (ms) | Aceleración (%) |
 |---|---|---|---|
-| 50 | | | |
-| 100 | | | |
-| 200 | | | |
-| 400 | | | |
+| 50 | 214.20 | 54.41 | 74.6 |
+| 100 | 856.34 | 227.74 | 73.4 |
+| 200 | 2929.45 | 492.89 | 83.2 |
+| 400 | 9876.16 | 1822.61 | 81.5 |
+
+La versión paralela gana en todos los tamaños medidos: con 400 documentos es
+5.42 veces más rápida. Con 50 y 100 documentos la aceleración es de 74.6 % y
+73.4 %, y con 200 y 400 documentos es de 83.2 % y 81.5 %.
 
 ### Tabla 2: los dos algoritmos secuenciales, y cuántas parejas sobreviven
 

@@ -953,6 +953,244 @@ porque esa mitad se indexa desde cero.
 
 ---
 
+## Punto 3.4: `detectarDirectoPar`
+
+```scala
+def detectarDirectoPar(c: Corpus, k: Int, umbral: Double, p: Int,
+                       corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val todas = parejas(c.length)
+  val mediciones = similitudesPar(hs, todas, corte)
+  ranking(mediciones, umbral, p)
+}
+```
+
+`detectarDirectoPar` no es recursiva ni crea lambdas: es la misma cadena de
+`val` de `detectarDirecto`, cambiando `huellas` por `huellasPar` y
+`similitudes` por `similitudesPar`. `parejas` y `ranking` no tienen versión
+paralela y se llaman igual. El paralelismo queda dentro de las dos etapas
+paralelas: `huellasPar` reparte el corpus en dos tareas, y `similitudesPar`
+hace la recursión de árbol sobre las parejas, que es donde está el
+grueso del trabajo. El parámetro `corte` solo llega a `similitudesPar`.
+
+#### Paso a paso con el corpus `a = [x,y,z]`, `b = [x,y,w]`, `c = [p,q,r]`, `k = 2`, `umbral = 0.3`, `p = 5`, `corte = 2`
+
+| Paso | Operación | Valor |
+|---|---|---|
+| 1 | `huellasPar(c, 2)` | `Vector({[x,y],[y,z]}, {[x,y],[y,w]}, {[p,q],[q,r]})` |
+| 2 | `parejas(3)` | `Vector((0,1), (0,2), (1,2))` |
+| 3 | `similitudesPar(hs, todas, 2)` | `Vector((0,1,1/3), (0,2,0.0), (1,2,0.0))` |
+| 4 | `ranking(mediciones, 0.3, 5)` | `Vector((0,1,1/3))` |
+
+El resultado es el mismo de `detectarDirecto` con este corpus en el punto
+2.12: los pasos 2 y 4 son los mismos llamados, y los pasos 1 y 3 dan lo mismo
+que `huellas` y `similitudes`, aunque repartan el trabajo en tareas.
+
+#### Cómo lo traduce el compilador
+
+Después de la fase `typer`, el cuerpo de `detectarDirectoPar` queda así
+(salida real del compilador):
+
+```scala
+val hs: Vector[proyecto.Similitud.Huella] = SimilitudPar.this.huellasPar(c, k);
+val todas: Vector[proyecto.Similitud.Pareja] = Similitud.parejas(c.length);
+val mediciones: Vector[proyecto.Similitud.Medicion] = SimilitudPar.this.similitudesPar(hs, todas, corte);
+Similitud.ranking(mediciones, umbral, p)
+```
+
+Línea por línea:
+
+| Paso | Lo que escribimos | Lo que genera el compilador |
+|---|---|---|
+| 1 | `huellasPar(c, k)` | `SimilitudPar.this.huellasPar(c, k)`: método del mismo objeto. |
+| 2 | `parejas(c.length)` | `Similitud.parejas(c.length)`: llega por `import Similitud._`, así que se llama con el nombre del objeto. |
+| 3 | `similitudesPar(hs, todas, corte)` | `SimilitudPar.this.similitudesPar(hs, todas, corte)`. |
+| 4 | `ranking(mediciones, umbral, p)` | `Similitud.ranking(mediciones, umbral, p)`. |
+
+No hay conversiones implícitas ni lambdas en esta función. Los tipos
+`Huella`, `Pareja` y `Medicion` aparecen con su nombre completo
+`proyecto.Similitud.…`, porque están definidos en `Similitud`.
+
+#### Iteración por iteración
+
+**Paso 1: `huellasPar(c, 2)`.** El corpus tiene 3 documentos, así que
+`splitAt(3 / 2)` = `splitAt(1)` lo parte en:
+
+```scala
+val (izquierda, derecha) = c.splitAt(1)   // izquierda = <a>, derecha = <b, c>
+```
+
+`parallel` crea la tarea `T1` con `huellas(derecha, 2)` y evalúa
+`huellas(izquierda, 2)` en el hilo actual. Cada `huellas` es un `map`: recorre
+sus documentos uno por uno, llama a `huella(documento, 2)` y agrega lo que
+devuelve al vector que está construyendo.
+
+En el hilo actual, `huellas(<a>, 2)`:
+
+| Iteración | documento | `fragmentos(palabras, 2)` | `huella(documento, 2)` | Resultado acumulado |
+|---|---|---|---|---|
+| 1 | `a = [x,y,z]` | `Vector([x,y], [y,z])` | `{[x,y],[y,z]}` | `Vector({[x,y],[y,z]})` |
+
+En la tarea `T1`, `huellas(<b, c>, 2)`:
+
+| Iteración | documento | `fragmentos(palabras, 2)` | `huella(documento, 2)` | Resultado acumulado |
+|---|---|---|---|---|
+| 1 | `b = [x,y,w]` | `Vector([x,y], [y,w])` | `{[x,y],[y,w]}` | `Vector({[x,y],[y,w]})` |
+| 2 | `c = [p,q,r]` | `Vector([p,q], [q,r])` | `{[p,q],[q,r]}` | `Vector({[x,y],[y,w]}, {[p,q],[q,r]})` |
+
+`parallel` espera a `T1` y devuelve el par. Al final se concatenan las dos
+mitades en el orden del corpus:
+
+```scala
+Vector({[x,y],[y,z]}) ++ Vector({[x,y],[y,w]}, {[p,q],[q,r]})
+// hs = Vector({[x,y],[y,z]}, {[x,y],[y,w]}, {[p,q],[q,r]})
+```
+
+**Paso 2: `parejas(3)`.** Un solo llamado, sin paralelismo. El `for` recorre
+`primera` de 0 a 2 y, para cada una, `segunda` desde `primera + 1` hasta 2:
+
+| Iteración | `primera` | `segunda` | Pareja | Resultado acumulado |
+|---|---|---|---|---|
+| 1 | 0 | 1 | `(0,1)` | `Vector((0,1))` |
+| 2 | 0 | 2 | `(0,2)` | `Vector((0,1), (0,2))` |
+| 3 | 1 | 2 | `(1,2)` | `Vector((0,1), (0,2), (1,2))` |
+
+Con `primera = 2` no hay ningún `segunda` (el rango de 3 a 2 es vacío), así que
+no agrega nada.
+
+**Paso 3: `similitudesPar(hs, todas, 2)`.** En cada llamado se revisa si
+`ps.length < corte || ps.length < 2`. Si se cumple, es caso base y llama a
+`similitudes`; si no, parte las parejas por la mitad y resuelve cada mitad con
+`parallel`.
+
+| Llamado | `ps` | `ps.length` | ¿`ps.length < 2` (el corte) o `< 2`? | Qué hace | Devuelve |
+|---|---|---|---|---|---|
+| `S0` | `(0,1), (0,2), (1,2)` | 3 | no | `splitAt(1)`: `S1` en el hilo actual, `S2` en la tarea `T2` | `S1 ++ S2` |
+| `S1` | `(0,1)` | 1 | sí | `similitudes(hs, <(0,1)>)` | `Vector((0,1,1/3))` |
+| `S2` | `(0,2), (1,2)` | 2 | no | `splitAt(1)`: `S3` en `T2`, `S4` en la tarea `T3` | `S3 ++ S4` |
+| `S3` | `(0,2)` | 1 | sí | `similitudes(hs, <(0,2)>)` | `Vector((0,2,0.0))` |
+| `S4` | `(1,2)` | 1 | sí | `similitudes(hs, <(1,2)>)` | `Vector((1,2,0.0))` |
+
+Cada caso base hace una sola iteración del `map` de `similitudes`, que llama a
+`jaccard` con las dos huellas de la pareja:
+
+| Caso base | Pareja | `hs(primera)` | `hs(segunda)` | Intersección | Unión | `jaccard` |
+|---|---|---|---|---|---|---|
+| `S1` | `(0,1)` | `{[x,y],[y,z]}` | `{[x,y],[y,w]}` | `{[x,y]}`, tamaño 1 | `{[x,y],[y,z],[y,w]}`, tamaño 3 | $1/3$ |
+| `S3` | `(0,2)` | `{[x,y],[y,z]}` | `{[p,q],[q,r]}` | `{}`, tamaño 0 | 4 fragmentos | $0.0$ |
+| `S4` | `(1,2)` | `{[x,y],[y,w]}` | `{[p,q],[q,r]}` | `{}`, tamaño 0 | 4 fragmentos | $0.0$ |
+
+Al volver, cada llamado que se dividió concatena primero la mitad izquierda y
+después la derecha:
+
+| Llamado | Concatenación | Resultado |
+|---|---|---|
+| `S2` | `Vector((0,2,0.0)) ++ Vector((1,2,0.0))` | `Vector((0,2,0.0), (1,2,0.0))` |
+| `S0` | `Vector((0,1,1/3)) ++ Vector((0,2,0.0), (1,2,0.0))` | `Vector((0,1,1/3), (0,2,0.0), (1,2,0.0))` |
+
+Las mediciones quedan en el mismo orden de `todas`.
+
+**Paso 4: `ranking(mediciones, 0.3, 5)`.** Un solo llamado, sin
+paralelismo. Primero el `filter` recorre las 3 mediciones y conserva las de
+similitud $\ge 0.3$:
+
+| Iteración | Medición | `medicion._3 >= 0.3` | ¿La conserva el `filter`? | Resultado acumulado |
+|---|---|---|---|---|
+| 1 | `(0,1,1/3)` | `true` | sí | `Vector((0,1,1/3))` |
+| 2 | `(0,2,0.0)` | `false` | no | `Vector((0,1,1/3))` |
+| 3 | `(1,2,0.0)` | `false` | no | `Vector((0,1,1/3))` |
+
+Después `sortBy` ordena por `(-similitud, primera, segunda)`; con una sola
+medición el orden no cambia. Por último `take(5)` deja hasta 5 mediciones, y
+como hay una sola, queda esa:
+
+```scala
+Vector((0,1,1/3)).sortBy(m => (-m._3, m._1, m._2))   // Vector((0,1,1/3))
+Vector((0,1,1/3)).take(5)                            // Vector((0,1,1/3))
+```
+
+```mermaid
+flowchart LR
+    A["corpus a, b, c"] -->|"huellasPar: 2 tareas"| B["3 huellas"]
+    B -->|"parejas(3)"| C["(0,1) · (0,2) · (1,2)"]
+    C -->|"similitudesPar: 3 tareas"| D["(0,1,1/3) · (0,2,0.0) · (1,2,0.0)"]
+    D -->|"ranking(0.3, 5)"| E["Vector((0,1,1/3))"]
+```
+
+#### Pila de llamados en cada paso
+
+Los llamados son:
+
+- `D0`: `detectarDirectoPar(c, 2, 0.3, 5, 2)`.
+- `H0`: `huellasPar(c, 2)`. Parte el corpus en dos.
+- `Ha`: `huellas(<a>, 2)`.
+- `Hbc`: `huellas(<b, c>, 2)`.
+- `P0`: `parejas(3)`.
+- `S0`: las tres parejas. Se divide.
+- `S1`: `(0,1)`. Caso base.
+- `S2`: `(0,2)` y `(1,2)`. Se divide.
+- `S3`: `(0,2)`. Caso base.
+- `S4`: `(1,2)`. Caso base.
+- `R0`: `ranking(mediciones, 0.3, 5)`.
+
+Como en el punto 3.2, `parallel(a, b)` crea una tarea con `b` y evalúa `a` en
+el hilo actual, así que cada tarea tiene su propia pila. El momento en que se
+ejecuta cada tarea lo decide el `ForkJoinPool`; este es un orden posible. En
+cada pila, el último llamado escrito es la cima.
+
+Pasos 1 a 6, las huellas en paralelo:
+
+```mermaid
+flowchart TD
+    P1["Paso 1<br/>hilo inicial: D0"]
+    P2["Paso 2<br/>hilo inicial: D0, H0"]
+    P3["Paso 3<br/>hilo inicial: D0, H0, Ha<br/>T1: pendiente"]
+    P4["Paso 4: Ha devuelve ⟨{[x,y],[y,z]}⟩<br/>hilo inicial: D0, H0<br/>T1: pendiente"]
+    P5["Paso 5<br/>hilo inicial: D0, H0<br/>T1: Hbc"]
+    P6["Paso 6: Hbc devuelve ⟨{[x,y],[y,w]}, {[p,q],[q,r]}⟩<br/>H0 concatena y devuelve las 3 huellas<br/>hilo inicial: D0<br/>T1: vacía"]
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6
+```
+
+Pasos 7 y 8, las parejas (no hay paralelismo):
+
+```mermaid
+flowchart TD
+    P7["Paso 7<br/>hilo inicial: D0, P0"]
+    P8["Paso 8: P0 devuelve ⟨(0,1), (0,2), (1,2)⟩<br/>hilo inicial: D0"]
+    P7 --> P8
+```
+
+Pasos 9 a 17, las similitudes en paralelo:
+
+```mermaid
+flowchart TD
+    P9["Paso 9<br/>hilo inicial: D0, S0"]
+    P10["Paso 10<br/>hilo inicial: D0, S0, S1<br/>T2: pendiente"]
+    P11["Paso 11: S1 devuelve ⟨(0,1,1/3)⟩<br/>hilo inicial: D0, S0<br/>T2: pendiente"]
+    P12["Paso 12<br/>hilo inicial: D0, S0<br/>T2: S2"]
+    P13["Paso 13<br/>hilo inicial: D0, S0<br/>T2: S2, S3<br/>T3: pendiente"]
+    P14["Paso 14: S3 devuelve ⟨(0,2,0.0)⟩<br/>hilo inicial: D0, S0<br/>T2: S2<br/>T3: S4"]
+    P15["Paso 15: S4 devuelve ⟨(1,2,0.0)⟩<br/>hilo inicial: D0, S0<br/>T2: S2<br/>T3: vacía"]
+    P16["Paso 16: S2 concatena y devuelve ⟨(0,2,0.0), (1,2,0.0)⟩<br/>hilo inicial: D0, S0<br/>T2: vacía"]
+    P17["Paso 17: S0 concatena y devuelve ⟨(0,1,1/3), (0,2,0.0), (1,2,0.0)⟩<br/>hilo inicial: D0"]
+    P9 --> P10 --> P11 --> P12 --> P13 --> P14 --> P15 --> P16 --> P17
+```
+
+Pasos 18 a 20, el ranking (no hay paralelismo):
+
+```mermaid
+flowchart TD
+    P18["Paso 18<br/>hilo inicial: D0, R0"]
+    P19["Paso 19: R0 devuelve ⟨(0,1,1/3)⟩<br/>hilo inicial: D0"]
+    P20["Paso 20: D0 devuelve ⟨(0,1,1/3)⟩<br/>hilo inicial: vacía"]
+    P18 --> P19 --> P20
+```
+
+En total se crearon tres tareas: `T1` en `huellasPar` y `T2` y `T3` en
+`similitudesPar`. `parejas` y `ranking` corren solo en el hilo inicial.
+
+---
+
 ## Resumen de la traducción
 
 | Función | Lo que escribimos | Lo que genera el compilador | Lambdas generadas |
@@ -970,3 +1208,4 @@ porque esa mitad se indexa desde cero.
 | `parejasCandidatas` | `todas.distinct.sorted` | `sorted[(Int, Int)](Ordering.Tuple2(Int, Int))`: el orden se pasa como parámetro implícito | `$anonfun$parejasCandidatas$1` a `$3` |
 | `ranking` | `sortBy(m => (-m._3, m._1, m._2))` | `sortBy[(Double, Int, Int)](f)(Ordering.Tuple3(...))` y `-m._3` pasa a `m._3.unary_-` | `$anonfun$ranking$1(umbral$1, medicion)`, `$anonfun$ranking$2(medicion)` |
 | `detectarDirecto`, `detectarConIndice` | cadena de `val` con llamados | llamados directos a `Similitud.this.f(...)` | — |
+| `detectarDirectoPar` | la misma cadena con `huellasPar` y `similitudesPar` | `SimilitudPar.this.f(...)` y `Similitud.f(...)` | — |
