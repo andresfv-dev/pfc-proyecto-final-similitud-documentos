@@ -1055,3 +1055,72 @@ $\forall c, k, \tau, p, \text{corte} : \text{detectarDirectoPar}(c, k, \tau, p, 
 | propia | `[x,y,z]`, `[x,y,w]`, `[p,q,r]`, $k = 2$, $\tau = 0.3$, `corte = 1` | `Vector((0,1,1/3))` | solo la pareja con un fragmento en común, dividiendo hasta el fondo |
 | propia | tres documentos `[x,y]`, $k = 2$, $\tau = 0.5$, $p = 2$, `corte = 1` | `Vector((0,1,1.0), (0,2,1.0))` | trunca a $p$ y desempata por posición aunque las mediciones lleguen de ramas distintas |
 | propia | 20 documentos con copias, $k = 3$, $\tau = 0.2$, $p = 10$, cortes 1, 8 y 1000 | `== detectarDirecto(corpus, 3, 0.2, 10)` | el `corte` no cambia el resultado |
+
+---
+
+## 18. `detectarConIndicePar`
+
+```scala
+def detectarConIndicePar(c: Corpus, k: Int, umbral: Double, p: Int,
+                         corte: Int): Vector[Medicion] = {
+  val hs = huellasPar(c, k)
+  val idx = indiceInvertidoPar(hs)
+  val candidatas = parejasCandidatas(idx)
+  val mediciones = similitudesPar(hs, candidatas, corte)
+  ranking(mediciones, umbral, p)
+}
+```
+
+### Especificación
+
+$f(c, k, \tau, p, \text{corte}) = \text{detectarConIndice}(c, k, \tau, p)$,
+para todo corpus $c$, todo $k \ge 1$ y todo `corte` entero. Es decir, el mismo
+ranking de la especificación de 12, con $P$ = las parejas candidatas.
+
+### Argumento de corrección
+
+Es la misma cadena de `detectarConIndice` (ver 12) cambiando tres etapas por su
+versión paralela. Por el modelo de sustitución, basta ver que cada etapa da lo
+mismo que la de la versión secuencial:
+
+1. `huellasPar(c, k)` $=$ `huellas(c, k)` (ver 13). Llamemos $H$ a ese vector.
+2. `indiceInvertidoPar(H)` $=$ `indiceInvertido(H)` (ver 16). Llamemos $idx$ a
+   ese índice.
+3. `parejasCandidatas(idx)` es la misma llamada de la versión secuencial, con
+   el mismo índice: da las mismas candidatas, en el mismo orden.
+4. `similitudesPar(H, candidatas, corte)` $=$ `similitudes(H, candidatas)` para
+   todo `corte` (ver 14), con el mismo orden.
+5. `ranking` recibe exactamente las mismas mediciones que en
+   `detectarConIndice`, así que devuelve lo mismo (ver 11).
+
+```math
+\begin{aligned}
+\text{detectarConIndicePar}(c, k, \tau, p, \text{corte})
+&= \text{ranking}(\text{similitudesPar}(H, \text{parejasCandidatas}(\text{indiceInvertidoPar}(H)), \text{corte}), \tau, p) \
+&= \text{ranking}(\text{similitudes}(H, \text{parejasCandidatas}(\text{indiceInvertido}(H))), \tau, p) \
+&= \text{detectarConIndice}(c, k, \tau, p)
+\end{aligned}
+```
+
+con $H = \text{huellasPar}(c, k) = \text{huellas}(c, k)$. El parámetro `corte`
+solo decide cuántas veces se divide el trabajo en `similitudesPar`, nunca el
+resultado. Concluimos que
+$\forall c, k, \tau, p, \text{corte} : \text{detectarConIndicePar}(c, k, \tau, p, \text{corte}) == \text{detectarConIndice}(c, k, \tau, p)$.
+
+Además, por la propiedad de 12, si $\tau > 0$ las dos soluciones secuenciales
+dan el mismo ranking. Juntando eso con 17, las cuatro versiones coinciden:
+
+```math
+\tau > 0 \implies \text{detectarConIndicePar}(c, k, \tau, p, \text{corte}) == \text{detectarDirectoPar}(c, k, \tau, p, \text{corte}) == \text{detectarDirecto}(c, k, \tau, p)
+```
+
+### Casos de prueba
+
+| Prueba | Entrada | Resultado esperado | Qué comprueba |
+|---|---|---|---|
+| contrato | ejemplo 2, $k = 3$, $\tau = 0.3$, $p = 5$, `corte = 2` | `== detectarDirecto(c2, 3, 0.3, 5)` | las cuatro versiones coinciden |
+| propia | `Vector()`, `corte = 2` | `Vector()` | corpus vacío |
+| propia | `[x,y]`, `[p,q]`, `[m,n]`, $k = 2$, $\tau = 0.1$, `corte = 1` | `Vector()` | sin fragmentos en común no hay candidatas |
+| propia | `[x,y,z]`, `[x,y,w]`, `[p,q,r]`, $k = 2$, $\tau = 0.3$, `corte = 1` | `Vector((0,1,1/3))` | solo la pareja con un fragmento en común |
+| propia | `[s,t]`, `[a,b]`, `[c,d]`, `[s,t]`, $k = 2$, $\tau = 0.5$, `corte = 1` | `Vector((0,3,1.0))` | una pareja con un documento en cada mitad del índice: el desplazamiento de la mitad derecha queda bien |
+| propia | 20 documentos con copias, $k = 3$, $\tau = 0.2$, $p = 10$, cortes 1, 8 y 1000 | `== detectarConIndice(corpus, 3, 0.2, 10)` | el `corte` no cambia el resultado |

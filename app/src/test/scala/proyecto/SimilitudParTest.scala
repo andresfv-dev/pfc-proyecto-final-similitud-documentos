@@ -200,4 +200,35 @@ class SimilitudParTest extends AnyFunSuite {
     assert(detectarDirectoPar(corpus, 3, 0.2, 10, 8) == directo)
     assert(detectarDirectoPar(corpus, 3, 0.2, 10, 1000) == directo)
   }
+
+  //Pruebas propias detectarConIndicePar
+  test("detectarConIndicePar: un corpus vacío da el vector vacío") {
+    assert(detectarConIndicePar(Vector(), 2, 0.1, 5, 2) == Vector())
+  }
+
+  test("detectarConIndicePar: sin fragmentos en común no hay candidatas ni resultado") {
+    val distintos: Corpus = Vector(("a", Vector("x", "y")), ("b", Vector("p", "q")),
+      ("c", Vector("m", "n")))
+    assert(detectarConIndicePar(distintos, 2, 0.1, 5, 1) == Vector())
+  }
+
+  test("detectarConIndicePar: solo reporta la pareja con un fragmento en común") {
+    val letras: Corpus = Vector(("a", Vector("x", "y", "z")),
+      ("b", Vector("x", "y", "w")), ("c", Vector("p", "q", "r")))
+    assert(detectarConIndicePar(letras, 2, 0.3, 5, 1) == Vector((0, 1, 1.0 / 3)))
+  }
+
+  test("detectarConIndicePar: encuentra una pareja con un documento en cada mitad del índice") {
+    val extremos: Corpus = Vector(("a", Vector("s", "t")), ("b", Vector("a", "b")),
+      ("c", Vector("c", "d")), ("d", Vector("s", "t")))
+    assert(detectarConIndicePar(extremos, 2, 0.5, 5, 1) == Vector((0, 3, 1.0)))
+  }
+
+  test("detectarConIndicePar: da lo mismo que detectarConIndice con cualquier corte") {
+    val corpus = corpusConCopias(20, 80, 15, 5, 0.6)
+    val conIndice = detectarConIndice(corpus, 3, 0.2, 10)
+    assert(detectarConIndicePar(corpus, 3, 0.2, 10, 1) == conIndice)
+    assert(detectarConIndicePar(corpus, 3, 0.2, 10, 8) == conIndice)
+    assert(detectarConIndicePar(corpus, 3, 0.2, 10, 1000) == conIndice)
+  }
 }

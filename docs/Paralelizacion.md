@@ -152,7 +152,7 @@ medimos por separado.
 
 `detectarDirecto` contra `detectarDirectoPar`, con `t = 500`, `v = 40`,
 `k = 4`, `umbral = 0.3`, `p = 10` y `corte = 128`. Se midió con el programa
-`app/src/main/scala/proyecto/Mediciones.scala` (`./gradlew medir`), con el
+`app/src/main/scala/proyecto/Mediciones.scala` (`./gradlew medir --args=1`), con el
 mismo método de arriba: tres ejecuciones sin medir, cinco medidas y la mediana.
 
 **Esta tabla se midió en otra máquina** que las anteriores: AMD Ryzen 5 3500U,
@@ -173,18 +173,44 @@ La versión paralela gana en todos los tamaños medidos: con 400 documentos es
 
 ### Tabla 2: los dos algoritmos secuenciales, y cuántas parejas sobreviven
 
+`detectarDirecto` contra `detectarConIndice`, con los mismos parámetros de la
+Tabla 1 (`t = 500`, `v = 40`, `k = 4`, `umbral = 0.3` y `p = 10`). Las
+parejas totales son $n(n-1)/2$ y las candidatas son el largo de
+`parejasCandidatas(indiceInvertido(huellas(corpus, 4)))`. Se midió con
+`./gradlew medir --args=2`, con el mismo método: tres ejecuciones sin medir,
+cinco medidas y la mediana.
+
+**Esta tabla se midió en la misma máquina que las Tablas 1 y 3**: AMD Ryzen 5
+3500U, 4 núcleos físicos y 8 hilos, con OpenJDK 17.0.20.1.
+
 | Docs `n` | Parejas totales | Candidatas | Directo (ms) | Con índice (ms) |
 |---|---|---|---|---|
-| 50 | | | | |
-| 100 | | | | |
-| 200 | | | | |
-| 400 | | | | |
+| 50 | 1225 | 105 | 205.47 | 174.72 |
+| 100 | 4950 | 436 | 808.67 | 408.37 |
+| 200 | 19900 | 1721 | 2816.58 | 898.63 |
+| 400 | 79800 | 7232 | 11381.64 | 2552.15 |
+
+Las candidatas son entre el 8.6 % y el 9.1 % de las parejas totales. La
+solución con índice es más rápida en todos los tamaños medidos: con 50
+documentos es 1.18 veces más rápida y con 400 documentos, 4.46 veces.
 
 ### Tabla 3: la solución con índice, secuencial contra paralela
 
+`detectarConIndice` contra `detectarConIndicePar`, con los mismos parámetros
+de la Tabla 1 (`t = 500`, `v = 40`, `k = 4`, `umbral = 0.3`, `p = 10` y
+`corte = 128`). Se midió con `./gradlew medir --args=3`, con el mismo método:
+tres ejecuciones sin medir, cinco medidas y la mediana.
+
+**Esta tabla se midió en la misma máquina que la Tabla 1**: AMD Ryzen 5 3500U,
+4 núcleos físicos y 8 hilos, con OpenJDK 17.0.20.1.
+
 | Docs `n` | Con índice (ms) | Con índice paralela (ms) | Aceleración (%) |
 |---|---|---|---|
-| 50 | | | |
-| 100 | | | |
-| 200 | | | |
-| 400 | | | |
+| 50 | 227.09 | 123.89 | 45.4 |
+| 100 | 426.50 | 257.81 | 39.6 |
+| 200 | 1069.71 | 633.60 | 40.8 |
+| 400 | 2533.17 | 1424.44 | 43.8 |
+
+La versión paralela gana en todos los tamaños medidos: con 400 documentos es
+1.78 veces más rápida. La aceleración está entre 39.6 % (100 documentos) y
+45.4 % (50 documentos).
