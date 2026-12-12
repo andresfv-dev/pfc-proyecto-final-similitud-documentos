@@ -152,7 +152,7 @@ medimos por separado.
 
 `detectarDirecto` contra `detectarDirectoPar`, con `t = 500`, `v = 40`,
 `k = 4`, `umbral = 0.3`, `p = 10` y `corte = 128`. Se midió con el programa
-`app/src/main/scala/proyecto/Mediciones.scala` (`./gradlew medir --args=1`), con el
+`app/src/main/scala/proyecto/Mediciones.scala` (`./gradlew run --args=1`), con el
 mismo método de arriba: tres ejecuciones sin medir, cinco medidas y la mediana.
 
 **Esta tabla se midió en otra máquina** que las anteriores: AMD Ryzen 5 3500U,
@@ -177,7 +177,7 @@ La versión paralela gana en todos los tamaños medidos: con 400 documentos es
 Tabla 1 (`t = 500`, `v = 40`, `k = 4`, `umbral = 0.3` y `p = 10`). Las
 parejas totales son $n(n-1)/2$ y las candidatas son el largo de
 `parejasCandidatas(indiceInvertido(huellas(corpus, 4)))`. Se midió con
-`./gradlew medir --args=2`, con el mismo método: tres ejecuciones sin medir,
+`./gradlew run --args=2`, con el mismo método: tres ejecuciones sin medir,
 cinco medidas y la mediana.
 
 **Esta tabla se midió en la misma máquina que las Tablas 1 y 3**: AMD Ryzen 5
@@ -198,7 +198,7 @@ documentos es 1.18 veces más rápida y con 400 documentos, 4.46 veces.
 
 `detectarConIndice` contra `detectarConIndicePar`, con los mismos parámetros
 de la Tabla 1 (`t = 500`, `v = 40`, `k = 4`, `umbral = 0.3`, `p = 10` y
-`corte = 128`). Se midió con `./gradlew medir --args=3`, con el mismo método:
+`corte = 128`). Se midió con `./gradlew run --args=3`, con el mismo método:
 tres ejecuciones sin medir, cinco medidas y la mediana.
 
 **Esta tabla se midió en la misma máquina que la Tabla 1**: AMD Ryzen 5 3500U,

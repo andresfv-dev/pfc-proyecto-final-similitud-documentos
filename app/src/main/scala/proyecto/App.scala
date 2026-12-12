@@ -4,10 +4,11 @@ import Similitud._
 import SimilitudPar._
 
 /**
- * Programa de arranque: los dos ejemplos del enunciado.
+ * Programa de arranque.
  *
- * Corre con `./gradlew run`. Mientras las funciones digan `???` falla en la
- * primera que se use, que es lo esperado al clonar.
+ * `./gradlew run` corre los dos ejemplos del enunciado.
+ * `./gradlew run --args=1`, `--args=2` o `--args=3` corre las mediciones de
+ * las tablas de `docs/Paralelizacion.md`.
  */
 object App {
 
@@ -22,7 +23,11 @@ object App {
     ("e2", normalizar("el paralelismo divide el trabajo en tareas independientes")),
     ("e3", normalizar("el paralelismo divide el trabajo en hilos independientes")))
 
-  def main(args: Array[String]): Unit = {
+  def main(args: Array[String]): Unit =
+    if (args.nonEmpty) Mediciones.main(args)
+    else ejemplos()
+
+  def ejemplos(): Unit = {
     println("Ejemplo 1, k = 3, umbral = 0.1")
     println("  directo:    " + detectarDirecto(ejemplo1, 3, 0.1, 10))
     println("  con indice: " + detectarConIndice(ejemplo1, 3, 0.1, 10))

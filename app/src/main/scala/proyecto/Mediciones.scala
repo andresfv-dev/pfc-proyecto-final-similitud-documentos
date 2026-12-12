@@ -8,11 +8,11 @@ import SimilitudPar._
  * Mediciones de las tablas de `docs/Paralelizacion.md`.
  *
  * Tabla 1: la solución directa contra su versión paralela,
- * con `./gradlew medir --args=1`.
+ * con `./gradlew run --args=1`.
  * Tabla 2: los dos algoritmos secuenciales y cuántas parejas sobreviven,
- * con `./gradlew medir --args=2`.
+ * con `./gradlew run --args=2`.
  * Tabla 3: la solución con índice contra su versión paralela,
- * con `./gradlew medir --args=3`.
+ * con `./gradlew run --args=3`.
  * Cada función se ejecuta tres veces sin medir,
  * para que la JVM la compile, y luego se mide cinco veces; se reporta la
  * mediana.
